@@ -1,70 +1,85 @@
-#include "DxLib.h"
+ï»¿#include "DxLib.h"
 
-// ‰æ–Ê‚ÌƒTƒCƒY’è‹`
+// ç”»é¢ã®ã‚µã‚¤ã‚ºå®šç¾©
 #define SCREEN_WIDTH  640
 #define SCREEN_HEIGHT 480
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow) {
-    // ‰æ–Êƒ‚[ƒh‚Ìİ’è
+    // ç”»é¢ãƒ¢ãƒ¼ãƒ‰ã®è¨­å®š
     ChangeWindowMode(TRUE);
     SetGraphMode(SCREEN_WIDTH, SCREEN_HEIGHT, 32);
 
-    // Dxƒ‰ƒCƒuƒ‰ƒŠ‚Ì‰Šú‰»
+    // Dxãƒ©ã‚¤ãƒ–ãƒ©ãƒªã®åˆæœŸåŒ–
     if (DxLib_Init() == -1) return -1;
     SetDrawScreen(DX_SCREEN_BACK);
 
-    // ‰æ‘œƒnƒ“ƒhƒ‹‚ÌéŒ¾
+    // ç”»åƒãƒãƒ³ãƒ‰ãƒ«ã®å®£è¨€
     int imgRan1, imgRan2, imgJump;
+    int imgFrog;
+    int imgFrogChange; // â˜…ã€ŒFrog change.pngã€ç”¨ã®ãƒãƒ³ãƒ‰ãƒ«ã‚’è¿½åŠ 
 
-    // ‰æ‘œ‚Ì“Ç‚İ‚İ
+    // ç”»åƒã®èª­ã¿è¾¼ã¿
     imgRan1 = LoadGraph("Ran1.png");
     imgRan2 = LoadGraph("Run2.png");
     imgJump = LoadGraph("jump.png");
+    imgFrog = LoadGraph("Frog.png");
+    imgFrogChange = LoadGraph("Frog change.png"); // â˜…ã“ã“ã§ã‚¢ã‚¤ãƒ†ãƒ ç”»åƒã‚’èª­ã¿è¾¼ã¿
 
-    // ---- ƒvƒŒƒCƒ„[‚Ì•Ï” ----
+    // ---- ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®å¤‰æ•° ----
     int playerX = 100;
     int playerY = 250;
-    int baseLineY = 250;     // ’n–Ê‚Ì‚‚³
-    int jumpVelocity = 0;    // ƒWƒƒƒ“ƒv‚Ì‘¬“x
-    int isJumping = FALSE;   // ƒWƒƒƒ“ƒv’†ƒtƒ‰ƒO
-    const int GRAVITY = 1;   // d—Í
+    int baseLineY = 250;
+    int jumpVelocity = 0;
+    int isJumping = FALSE;
+    const int GRAVITY = 1;
 
-    // ƒLƒƒƒ‰ƒNƒ^[‚Ì•\¦ƒTƒCƒYi‰æ‘œ‚Ì‘å‚«‚³‚É‡‚í‚¹‚Ä’²®‚µ‚Ä‚­‚¾‚³‚¢j
     int playerWidth = 80;
     int playerHeight = 80;
 
-    // ---- áŠQ•¨i“Gj‚Ì•Ï” ----
+    // ã‚«ã‚¨ãƒ«å¤‰èº«ç”¨ã®å¤‰æ•°
+    int isFrog = FALSE;
+    int frogTimer = 0;
+    const int FROG_DURATION = 180; // å¤‰èº«æ™‚é–“ï¼ˆ3ç§’ï¼‰
+
+    // ---- éšœå®³ç‰©ï¼ˆæ•µï¼‰ã®å¤‰æ•° ----
     int obstacleX = SCREEN_WIDTH;
     int obstacleY = 290;
     int obstacleSpeed = 7;
     int obstacleWidth = 40;
     int obstacleHeight = 40;
 
-    // ---- ƒQ[ƒ€‚Ìó‘ÔŠÇ— ----
+    // ---- Frogã‚¢ã‚¤ãƒ†ãƒ ã®å¤‰æ•° ----
+    int frogItemX = SCREEN_WIDTH;
+    int frogItemY = 200;
+    int frogItemSpeed = 5;
+    int frogItemWidth = 50;
+    int frogItemHeight = 50;
+    int isFrogItemActive = TRUE;
+
+    // ---- ã‚²ãƒ¼ãƒ ã®çŠ¶æ…‹ç®¡ç† ----
     int frameCount = 0;
     int isGameOver = FALSE;
 
-    // ƒƒƒCƒ“ƒ‹[ƒv
+    // ãƒ¡ã‚¤ãƒ³ãƒ«ãƒ¼ãƒ—
     while (ProcessMessage() == 0 && CheckHitKey(KEY_INPUT_ESCAPE) == 0) {
-        ClearDrawScreen(); // ‰æ–Ê‚ğÁ‹
+        ClearDrawScreen();
 
         if (!isGameOver) {
             // ==========================================
-            // 1. ƒvƒŒƒC’†‚Ìˆ—
+            // 1. ãƒ—ãƒ¬ã‚¤ä¸­ã®å‡¦ç†
             // ==========================================
 
-            // ---- ƒWƒƒƒ“ƒv“ü—Í ----
+            // ---- ã‚¸ãƒ£ãƒ³ãƒ—å…¥åŠ› ----
             if (CheckHitKey(KEY_INPUT_SPACE) == 1 && !isJumping) {
                 jumpVelocity = -16;
                 isJumping = TRUE;
             }
 
-            // ---- ƒWƒƒƒ“ƒv‚Ì•¨—‰‰Z ----
+            // ---- ã‚¸ãƒ£ãƒ³ãƒ—ã®ç‰©ç†æ¼”ç®— ----
             if (isJumping) {
                 playerY += jumpVelocity;
                 jumpVelocity += GRAVITY;
 
-                // ’…’n”»’è
                 if (playerY >= baseLineY) {
                     playerY = baseLineY;
                     isJumping = FALSE;
@@ -72,14 +87,32 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 }
             }
 
-            // ---- áŠQ•¨‚ÌˆÚ“® ----
+            // ---- éšœå®³ç‰©ã®ç§»å‹• ----
             obstacleX -= obstacleSpeed;
             if (obstacleX < -obstacleWidth) {
                 obstacleX = SCREEN_WIDTH + (GetRand(200));
                 obstacleSpeed += 0.5;
             }
 
-            // ---- “–‚½‚è”»’è ----
+            // ---- Frogã‚¢ã‚¤ãƒ†ãƒ ã®ç§»å‹•ã¨å†å‡ºç¾ãƒ­ã‚¸ãƒƒã‚¯ ----
+            if (isFrogItemActive) {
+                frogItemX -= frogItemSpeed;
+
+                if (frogItemX < -frogItemWidth) {
+                    frogItemX = SCREEN_WIDTH + GetRand(300);
+                    frogItemY = 150 + GetRand(100);
+                }
+            }
+
+            // ã‚«ã‚¨ãƒ«ã‚¿ã‚¤ãƒãƒ¼ã®ã‚«ã‚¦ãƒ³ãƒˆãƒ€ã‚¦ãƒ³
+            if (isFrog) {
+                frogTimer--;
+                if (frogTimer <= 0) {
+                    isFrog = FALSE;
+                }
+            }
+
+            // ---- å½“ãŸã‚Šåˆ¤å®šï¼ˆéšœå®³ç‰©ï¼‰ ----
             if ((playerX < obstacleX + obstacleWidth) &&
                 (playerX + playerWidth > obstacleX) &&
                 (playerY < obstacleY + obstacleHeight) &&
@@ -87,13 +120,29 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 isGameOver = TRUE;
             }
 
-            // ---- ƒAƒjƒ[ƒVƒ‡ƒ“‚ÌØ‚è‘Ö‚¦iš‘¬“x‚ğ­‚µ’x‚­’²®‚µ‚Ü‚µ‚½j ----
+            // ---- å½“ãŸã‚Šåˆ¤å®šï¼ˆFrogã‚¢ã‚¤ãƒ†ãƒ ï¼‰ ----
+            if (isFrogItemActive &&
+                (playerX < frogItemX + frogItemWidth) &&
+                (playerX + playerWidth > frogItemX) &&
+                (playerY < frogItemY + frogItemHeight) &&
+                (playerY + playerHeight > frogItemY)) {
+
+                isFrog = TRUE; // ã‚¿ãƒƒãƒã—ãŸã‚‰ã‚«ã‚¨ãƒ«çŠ¶æ…‹ãƒ•ãƒ©ã‚°ã‚’ON
+                frogTimer = FROG_DURATION;
+
+                frogItemX = SCREEN_WIDTH + 400;
+                frogItemY = 150 + GetRand(100);
+            }
+
+            // ---- ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã®åˆ‡ã‚Šæ›¿ãˆ ----
             int currentImg;
-            if (isJumping) {
+            if (isFrog) {
+                currentImg = imgFrog; // â˜…å¤‰èº«ä¸­ã¯ ã€ŒFrog.pngã€ ã«ãªã‚‹
+            }
+            else if (isJumping) {
                 currentImg = imgJump;
             }
             else {
-                // 40ƒtƒŒ[ƒ€üŠú‚É‚µA20ƒtƒŒ[ƒ€‚²‚Æ‚ÉØ‚è‘Ö‚¦‚éi”š‚ğ¬‚³‚­‚·‚é‚Æƒpƒ^ƒpƒ^‘¬‚­‚È‚è‚Ü‚·j
                 if ((frameCount % 40) < 20) {
                     currentImg = imgRan1;
                 }
@@ -102,28 +151,33 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 }
             }
 
-            // ---- •`‰æˆ— ----
-            // ’n–Ê‚Ìü
+            // ---- æç”»å‡¦ç† ----
+            // åœ°é¢ã®ç·š
             DrawLine(0, baseLineY + playerHeight, SCREEN_WIDTH, baseLineY + playerHeight, GetColor(255, 255, 255));
 
-            // áŠQ•¨‚Ì•`‰æiÔ‚¢lŠpj
+            // éšœå®³ç‰©ã®æç”»ï¼ˆèµ¤ã„å››è§’ï¼‰
             DrawBox(obstacleX, obstacleY, obstacleX + obstacleWidth, obstacleY + obstacleHeight, GetColor(255, 0, 0), TRUE);
 
-            // ?? —Î‚ÌlŠpiDrawBoxj‚ğíœ‚µ‚Ü‚µ‚½I
+            // â˜…æµã‚Œã¦ãã‚‹ã‚¢ã‚¤ãƒ†ãƒ ã¨ã—ã¦ ã€ŒFrog change.pngã€ ã‚’æç”»
+            if (isFrogItemActive) {
+                DrawExtendGraph(frogItemX, frogItemY, frogItemX + frogItemWidth, frogItemY + frogItemHeight, imgFrogChange, TRUE);
+            }
 
-            // ƒvƒŒƒCƒ„[‰æ‘œ‚Ì•`‰æ
+            // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ç”»åƒã®æç”»
             DrawExtendGraph(playerX, playerY, playerX + playerWidth, playerY + playerHeight, currentImg, TRUE);
 
-            // ƒXƒRƒA•\¦
+            // ã‚¹ã‚³ã‚¢è¡¨ç¤º
             DrawFormatString(20, 20, GetColor(255, 255, 255), "SCORE: %d", frameCount);
+
+            if (isFrog) {
+                DrawFormatString(20, 40, GetColor(0, 255, 0), "FROG TIME: %d", frogTimer);
+            }
 
             frameCount++;
 
         }
         else {
-            // ==========================================
-            // 2. ƒQ[ƒ€ƒI[ƒo[‚Ìˆ—
-            // ==========================================
+            // 2. ã‚²ãƒ¼ãƒ ã‚ªãƒ¼ãƒãƒ¼æ™‚ã®å‡¦ç†
             DrawFormatString(240, 200, GetColor(255, 0, 0), "GAME OVER");
             DrawFormatString(220, 240, GetColor(255, 255, 255), "FINAL SCORE: %d", frameCount);
             DrawFormatString(180, 300, GetColor(255, 255, 255), "PRESS 'R' TO RESTART");
@@ -132,6 +186,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 playerY = baseLineY;
                 isJumping = FALSE;
                 jumpVelocity = 0;
+                isFrog = FALSE;
+                frogTimer = 0;
+                frogItemX = SCREEN_WIDTH;
+                isFrogItemActive = TRUE;
                 obstacleX = SCREEN_WIDTH;
                 obstacleSpeed = 7;
                 frameCount = 0;
