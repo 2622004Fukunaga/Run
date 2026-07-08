@@ -16,14 +16,16 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     // 画像ハンドルの宣言
     int imgRan1, imgRan2, imgJump;
     int imgFrog;
-    int imgFrogChange; // ★「Frog change.png」用のハンドルを追加
+    int imgFrogJump;   // ★カエルジャンプ用のハンドルを追加
+    int imgFrogChange;
 
     // 画像の読み込み
     imgRan1 = LoadGraph("Ran1.png");
     imgRan2 = LoadGraph("Run2.png");
     imgJump = LoadGraph("jump.png");
     imgFrog = LoadGraph("Frog.png");
-    imgFrogChange = LoadGraph("Frog change.png"); // ★ここでアイテム画像を読み込み
+    imgFrogJump = LoadGraph("FrogJump.png"); // ★カエルジャンプ画像の読み込み
+    imgFrogChange = LoadGraph("Frog change.png");
 
     // ---- プレイヤーの変数 ----
     int playerX = 100;
@@ -71,7 +73,13 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
             // ---- ジャンプ入力 ----
             if (CheckHitKey(KEY_INPUT_SPACE) == 1 && !isJumping) {
-                jumpVelocity = -16;
+                // ★カエル状態のときはジャンプ力をアップ！
+                if (isFrog) {
+                    jumpVelocity = -22; // 高く跳ぶ
+                }
+                else {
+                    jumpVelocity = -16; // 通常時
+                }
                 isJumping = TRUE;
             }
 
@@ -127,7 +135,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 (playerY < frogItemY + frogItemHeight) &&
                 (playerY + playerHeight > frogItemY)) {
 
-                isFrog = TRUE; // タッチしたらカエル状態フラグをON
+                isFrog = TRUE;
                 frogTimer = FROG_DURATION;
 
                 frogItemX = SCREEN_WIDTH + 400;
@@ -136,11 +144,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
             // ---- アニメーションの切り替え ----
             int currentImg;
-            if (isFrog) {
-                currentImg = imgFrog; // ★変身中は 「Frog.png」 になる
+            if (isFrog && isJumping) {
+                currentImg = imgFrogJump; // ★カエル状態でジャンプしているとき
+            }
+            else if (isFrog) {
+                currentImg = imgFrog;     // カエル状態で地上にいるとき
             }
             else if (isJumping) {
-                currentImg = imgJump;
+                currentImg = imgJump;     // 通常状態でジャンプしているとき
             }
             else {
                 if ((frameCount % 40) < 20) {
@@ -158,7 +169,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             // 障害物の描画（赤い四角）
             DrawBox(obstacleX, obstacleY, obstacleX + obstacleWidth, obstacleY + obstacleHeight, GetColor(255, 0, 0), TRUE);
 
-            // ★流れてくるアイテムとして 「Frog change.png」 を描画
+            // Frogアイテムの描画
             if (isFrogItemActive) {
                 DrawExtendGraph(frogItemX, frogItemY, frogItemX + frogItemWidth, frogItemY + frogItemHeight, imgFrogChange, TRUE);
             }
