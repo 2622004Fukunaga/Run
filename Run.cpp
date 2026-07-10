@@ -16,16 +16,22 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     // 画像ハンドルの宣言
     int imgRan1, imgRan2, imgJump;
     int imgFrog;
-    int imgFrogJump;   // ★カエルジャンプ用のハンドルを追加
+    int imgFrogJump;
     int imgFrogChange;
+    int imgOtosiana;   // 落とし穴用の画像ハンドル
+    int imgBackground; // 背景用の画像ハンドル
+    int imgHari;       // ★針（トゲ）用の画像ハンドル
 
     // 画像の読み込み
     imgRan1 = LoadGraph("Ran1.png");
     imgRan2 = LoadGraph("Run2.png");
     imgJump = LoadGraph("jump.png");
     imgFrog = LoadGraph("Frog.png");
-    imgFrogJump = LoadGraph("FrogJump.png"); // ★カエルジャンプ画像の読み込み
+    imgFrogJump = LoadGraph("FrogJump.png");
     imgFrogChange = LoadGraph("Frog change.png");
+    imgOtosiana = LoadGraph("Otosiana.png"); // 落とし穴画像の読み込み
+    imgBackground = LoadGraph("Haikei.jpg");  // 背景画像の読み込み
+    imgHari = LoadGraph("Hari.png");        // ★針（トゲ）画像の読み込み
 
     // ---- プレイヤーの変数 ----
     int playerX = 100;
@@ -38,17 +44,20 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     int playerWidth = 80;
     int playerHeight = 80;
 
+    // 地面のY座標（プレイヤーの足元）
+    int groundY = baseLineY + playerHeight; // 250 + 80 = 330
+
     // カエル変身用の変数
     int isFrog = FALSE;
     int frogTimer = 0;
     const int FROG_DURATION = 180; // 変身時間（3秒）
 
-    // ---- 障害物（敵）の変数 ----
-    int obstacleX = SCREEN_WIDTH;
-    int obstacleY = 290;
-    int obstacleSpeed = 7;
-    int obstacleWidth = 40;
-    int obstacleHeight = 40;
+    // ---- ★針（トゲ）の変数 ----
+    int hariWidth = 60;
+    int hariHeight = 60;
+    int hariX = SCREEN_WIDTH;
+    int hariY = groundY - hariHeight;
+    int hariSpeed = 7;
 
     // ---- Frogアイテムの変数 ----
     int frogItemX = SCREEN_WIDTH;
@@ -58,11 +67,22 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     int frogItemHeight = 50;
     int isFrogItemActive = TRUE;
 
+    // ---- 落とし穴の変数 ----
+    int holeWidth = 60;                   // 落とし穴の横幅
+    int holeHeight = 30;                  // 落とし穴の縦幅
+    int holeX = SCREEN_WIDTH + 300;      // 障害物と被らないように少し後ろから出現
+    int holeY = groundY;
+    int holeSpeed = 6;                    // 落とし穴の移動速度
+
+    // ---- ★背景スクロール用の変数 ----
+    int bgX = 0;          // 背景の描画開始X座標
+    int bgSpeed = 3;      // 背景の流れる速度（障害物より遅くすると奥行きが出ます）
+
     // ---- ゲームの状態管理 ----
     int frameCount = 0;
     int isGameOver = FALSE;
 
-    // メインループ
+    // メメインループ
     while (ProcessMessage() == 0 && CheckHitKey(KEY_INPUT_ESCAPE) == 0) {
         ClearDrawScreen();
 
@@ -71,9 +91,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             // 1. プレイ中の処理
             // ==========================================
 
+            // ---- ★背景のスクロール処理 ----
+            bgX -= bgSpeed;
+            if (bgX <= -SCREEN_WIDTH) {
+                bgX = 0; // 画像1枚分進んだら位置をリセット
+            }
+
             // ---- ジャンプ入力 ----
             if (CheckHitKey(KEY_INPUT_SPACE) == 1 && !isJumping) {
-                // ★カエル状態のときはジャンプ力をアップ！
                 if (isFrog) {
                     jumpVelocity = -22; // 高く跳ぶ
                 }
@@ -95,11 +120,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 }
             }
 
-            // ---- 障害物の移動 ----
-            obstacleX -= obstacleSpeed;
-            if (obstacleX < -obstacleWidth) {
-                obstacleX = SCREEN_WIDTH + (GetRand(200));
-                obstacleSpeed += 0.5;
+            // ---- ★針（トゲ）の移動 ----
+            hariX -= hariSpeed;
+            if (hariX < -hariWidth) {
+                hariX = SCREEN_WIDTH + (GetRand(200));
+                hariSpeed += 0.5;
             }
 
             // ---- Frogアイテムの移動と再出現ロジック ----
@@ -112,6 +137,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 }
             }
 
+            // ---- 落とし穴の移動と再出現ロジック ----
+            holeX -= holeSpeed;
+            if (holeX < -holeWidth) {
+                holeX = SCREEN_WIDTH + GetRand(400);
+            }
+
             // カエルタイマーのカウントダウン
             if (isFrog) {
                 frogTimer--;
@@ -120,11 +151,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 }
             }
 
-            // ---- 当たり判定（障害物） ----
-            if ((playerX < obstacleX + obstacleWidth) &&
-                (playerX + playerWidth > obstacleX) &&
-                (playerY < obstacleY + obstacleHeight) &&
-                (playerY + playerHeight > obstacleY)) {
+            // ---- ★【修正】当たり判定（針） ----
+            // 画像の端にある「見えない余白」の対策として、判定を少し内側に狭めます。
+            int marginX = 8; // 左右の判定をそれぞれ8ピクセル狭くする
+            int marginY = 5; // 上下の判定をそれぞれ5ピクセル狭くする
+
+            if ((playerX < (hariX + hariWidth) - marginX) &&
+                (playerX + playerWidth > hariX + marginX) &&
+                (playerY < (hariY + hariHeight) - marginY) &&
+                (playerY + playerHeight > hariY + marginY)) {
                 isGameOver = TRUE;
             }
 
@@ -142,16 +177,22 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 frogItemY = 150 + GetRand(100);
             }
 
+            // ---- 当たり判定（落とし穴） ----
+            int playerCenterX = playerX + (playerWidth / 2);
+            if (!isJumping && (playerCenterX > holeX) && (playerCenterX < holeX + holeWidth)) {
+                isGameOver = TRUE;
+            }
+
             // ---- アニメーションの切り替え ----
             int currentImg;
             if (isFrog && isJumping) {
-                currentImg = imgFrogJump; // ★カエル状態でジャンプしているとき
+                currentImg = imgFrogJump;
             }
             else if (isFrog) {
-                currentImg = imgFrog;     // カエル状態で地上にいるとき
+                currentImg = imgFrog;
             }
             else if (isJumping) {
-                currentImg = imgJump;     // 通常状態でジャンプしているとき
+                currentImg = imgJump;
             }
             else {
                 if ((frameCount % 40) < 20) {
@@ -162,12 +203,28 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 }
             }
 
-            // ---- 描画処理 ----
-            // 地面の線
-            DrawLine(0, baseLineY + playerHeight, SCREEN_WIDTH, baseLineY + playerHeight, GetColor(255, 255, 255));
+            // ==========================================
+            // 描画処理
+            // ==========================================
 
-            // 障害物の描画（赤い四角）
-            DrawBox(obstacleX, obstacleY, obstacleX + obstacleWidth, obstacleY + obstacleHeight, GetColor(255, 0, 0), TRUE);
+            // ★背景の描画（2枚並べて描画することでループさせる）
+            DrawExtendGraph(bgX, 0, bgX + SCREEN_WIDTH, SCREEN_HEIGHT, imgBackground, FALSE);
+            DrawExtendGraph(bgX + SCREEN_WIDTH, 0, bgX + SCREEN_WIDTH * 2, SCREEN_HEIGHT, imgBackground, FALSE);
+
+            // 地面の線（落とし穴の部分だけ隙間を空けて描画）
+            if (holeX > 0 && holeX < SCREEN_WIDTH) {
+                DrawLine(0, groundY, holeX, groundY, GetColor(255, 255, 255));
+                DrawLine(holeX + holeWidth, groundY, SCREEN_WIDTH, groundY, GetColor(255, 255, 255));
+            }
+            else {
+                DrawLine(0, groundY, SCREEN_WIDTH, groundY, GetColor(255, 255, 255));
+            }
+
+            // 落とし穴の描画
+            DrawExtendGraph(holeX, holeY, holeX + holeWidth, holeY + holeHeight, imgOtosiana, TRUE);
+
+            // ★針（トゲ）の描画
+            DrawExtendGraph(hariX, hariY, hariX + hariWidth, hariY + hariHeight, imgHari, TRUE);
 
             // Frogアイテムの描画
             if (isFrogItemActive) {
@@ -189,6 +246,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         }
         else {
             // 2. ゲームオーバー時の処理
+            DrawExtendGraph(bgX, 0, bgX + SCREEN_WIDTH, SCREEN_HEIGHT, imgBackground, FALSE);
+            DrawExtendGraph(bgX + SCREEN_WIDTH, 0, bgX + SCREEN_WIDTH * 2, SCREEN_HEIGHT, imgBackground, FALSE);
+
             DrawFormatString(240, 200, GetColor(255, 0, 0), "GAME OVER");
             DrawFormatString(220, 240, GetColor(255, 255, 255), "FINAL SCORE: %d", frameCount);
             DrawFormatString(180, 300, GetColor(255, 255, 255), "PRESS 'R' TO RESTART");
@@ -201,8 +261,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 frogTimer = 0;
                 frogItemX = SCREEN_WIDTH;
                 isFrogItemActive = TRUE;
-                obstacleX = SCREEN_WIDTH;
-                obstacleSpeed = 7;
+                hariX = SCREEN_WIDTH;
+                hariSpeed = 7;
+                holeX = SCREEN_WIDTH + 300;
+                bgX = 0;
                 frameCount = 0;
                 isGameOver = FALSE;
             }
