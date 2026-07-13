@@ -20,10 +20,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     int imgFrogChange;
     int imgOtosiana;   // 落とし穴用の画像ハンドル
     int imgBackground; // 背景用の画像ハンドル
-    int imgHari;       // ★針（トゲ）用の画像ハンドル
+    int imgHari;       // 針（トゲ）用の画像ハンドル
 
-    // ★BGM用のサウンドハンドル宣言
+    // BGM・SE用のサウンドハンドル宣言
     int bgmHandle;
+    int jumpSeHandle;  // ★追加：ジャンプ音用のハンドル
 
     // 画像の読み込み
     imgRan1 = LoadGraph("Ran1.png");
@@ -34,13 +35,13 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     imgFrogChange = LoadGraph("Frog change.png");
     imgOtosiana = LoadGraph("Otosiana.png"); // 落とし穴画像の読み込み
     imgBackground = LoadGraph("Haikei.jpg");  // 背景画像の読み込み
-    imgHari = LoadGraph("Hari.png");        // ★針（トゲ）画像の読み込み
+    imgHari = LoadGraph("Hari.png");        // 針（トゲ）画像の読み込み
 
-    // ★BGMの読み込み（ファイル名を正確に指定）
+    // サウンドの読み込み
     bgmHandle = LoadSoundMem("AS_115657_森の中で遊ぶ (Loop対応).mp3");
+    jumpSeHandle = LoadSoundMem("AS_108737_ピリッ(ピコピコ感溢れるジャンプ音).mp3"); // ★追加
 
-    // ★BGMの再生（DX_PLAYTYPE_LOOP でループ再生）
-    // ※読み込みに成功（-1以外）している場合のみ再生
+    // BGMの再生（DX_PLAYTYPE_LOOP でループ再生）
     if (bgmHandle != -1) {
         PlaySoundMem(bgmHandle, DX_PLAYTYPE_LOOP, TRUE);
     }
@@ -64,7 +65,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     int frogTimer = 0;
     const int FROG_DURATION = 180; // 変身時間（3秒）
 
-    // ---- ★針（トゲ）の変数 ----
+    // ---- 針（トゲ）の変数 ----
     int hariWidth = 60;
     int hariHeight = 60;
     int hariX = SCREEN_WIDTH;
@@ -82,19 +83,19 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     // ---- 落とし穴の変数 ----
     int holeWidth = 60;                   // 落とし穴の横幅
     int holeHeight = 30;                  // 落とし穴の縦幅
-    int holeX = SCREEN_WIDTH + 300;      // 障害物と被らないように少し後ろから出現
+    int holeX = SCREEN_WIDTH + 300;       // 障害物と被らないように少し後ろから出現
     int holeY = groundY;
     int holeSpeed = 6;                    // 落とし穴の移動速度
 
-    // ---- ★背景スクロール用の変数 ----
+    // ---- 背景スクロール用の変数 ----
     int bgX = 0;          // 背景の描画開始X座標
-    int bgSpeed = 3;      // 背景の流れる速度（障害物より遅くすると奥行きが出ます）
+    int bgSpeed = 3;      // 背景の流れる速度
 
     // ---- ゲームの状態管理 ----
     int frameCount = 0;
     int isGameOver = FALSE;
 
-    // メメインループ
+    // メインループ
     while (ProcessMessage() == 0 && CheckHitKey(KEY_INPUT_ESCAPE) == 0) {
         ClearDrawScreen();
 
@@ -103,7 +104,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             // 1. プレイ中の処理
             // ==========================================
 
-            // ---- ★背景のスクロール処理 ----
+            // ---- 背景のスクロール処理 ----
             bgX -= bgSpeed;
             if (bgX <= -SCREEN_WIDTH) {
                 bgX = 0; // 画像1枚分進んだら位置をリセット
@@ -118,6 +119,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                     jumpVelocity = -16; // 通常時
                 }
                 isJumping = TRUE;
+
+                // ★追加：ジャンプ音を再生（効果音なので DX_PLAYTYPE_BACK を指定）
+                if (jumpSeHandle != -1) {
+                    PlaySoundMem(jumpSeHandle, DX_PLAYTYPE_BACK, TRUE);
+                }
             }
 
             // ---- ジャンプの物理演算 ----
@@ -132,7 +138,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 }
             }
 
-            // ---- ★針（トゲ）の移動 ----
+            // ---- 針（トゲ）の移動 ----
             hariX -= hariSpeed;
             if (hariX < -hariWidth) {
                 hariX = SCREEN_WIDTH + (GetRand(200));
@@ -150,6 +156,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             }
 
             // ---- 落とし穴の移動と再出現ロジック ----
+            holeX -= holeSpeed;
+
             if (holeX < -holeWidth) {
                 holeX = SCREEN_WIDTH + GetRand(400);
             }
@@ -162,8 +170,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 }
             }
 
-            // ---- ★【修正】当たり判定（針） ----
-            // 画像の端にある「見えない余白」の対策として、判定を少し内側に狭めます。
+            // ---- 当たり判定（針） ----
             int marginX = 8; // 左右の判定をそれぞれ8ピクセル狭くする
             int marginY = 5; // 上下の判定をそれぞれ5ピクセル狭くする
 
@@ -172,9 +179,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 (playerY < (hariY + hariHeight) - marginY) &&
                 playerY + playerHeight > hariY + marginY) {
                 isGameOver = TRUE;
-
-                // ★ゲームオーバーになったらBGMを一時停止（またはストップ）する
-                StopSoundMem(bgmHandle);
+                StopSoundMem(bgmHandle); // BGMをストップ
             }
 
             // ---- 当たり判定（Frogアイテム） ----
@@ -195,9 +200,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             int playerCenterX = playerX + (playerWidth / 2);
             if (!isJumping && (playerCenterX > holeX) && (playerCenterX < holeX + holeWidth)) {
                 isGameOver = TRUE;
-
-                // ★ゲームオーバーになったらBGMを一時停止（またはストップ）する
-                StopSoundMem(bgmHandle);
+                StopSoundMem(bgmHandle); // BGMをストップ
             }
 
             // ---- アニメーションの切り替え ----
@@ -220,11 +223,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 }
             }
 
-
+            // ------------------------------------------
             // 描画処理
+            // ------------------------------------------
 
-
-            // ★背景の描画（2枚並べて描画することでループさせる）
+            // 背景の描画（2枚並べてループ）
             DrawExtendGraph(bgX, 0, bgX + SCREEN_WIDTH, SCREEN_HEIGHT, imgBackground, FALSE);
             DrawExtendGraph(bgX + SCREEN_WIDTH, 0, bgX + SCREEN_WIDTH * 2, SCREEN_HEIGHT, imgBackground, FALSE);
 
@@ -240,7 +243,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             // 落とし穴の描画
             DrawExtendGraph(holeX, holeY, holeX + holeWidth, holeY + holeHeight, imgOtosiana, TRUE);
 
-            // ★針（トゲ）の描画
+            // 針（トゲ）の描画
             DrawExtendGraph(hariX, hariY, hariX + hariWidth, hariY + hariHeight, imgHari, TRUE);
 
             // Frogアイテムの描画
@@ -259,10 +262,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             }
 
             frameCount++;
-
         }
         else {
+            // ==========================================
             // 2. ゲームオーバー時の処理
+            // ==========================================
             DrawExtendGraph(bgX, 0, bgX + SCREEN_WIDTH, SCREEN_HEIGHT, imgBackground, FALSE);
             DrawExtendGraph(bgX + SCREEN_WIDTH, 0, bgX + SCREEN_WIDTH * 2, SCREEN_HEIGHT, imgBackground, FALSE);
 
@@ -271,6 +275,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
             DrawFormatString(180, 300, GetColor(255, 255, 255), "PRESS 'R' TO RESTART");
 
             if (CheckHitKey(KEY_INPUT_R) == 1) {
+                // 変数の中身をリセットして再スタート
                 playerY = baseLineY;
                 isJumping = FALSE;
                 jumpVelocity = 0;
@@ -285,7 +290,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
                 frameCount = 0;
                 isGameOver = FALSE;
 
-                // ★リスタート時にBGMを最初から再生し直す
+                // リスタート時にBGMを最初から再生
                 if (bgmHandle != -1) {
                     PlaySoundMem(bgmHandle, DX_PLAYTYPE_LOOP, TRUE);
                 }
